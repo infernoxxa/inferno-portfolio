@@ -243,6 +243,7 @@ main:focus { outline: none; }
    雾还没到的地方仍是旧主题，全程可见，不会整屏闪一下。
    动画结束时这两层快照被移除，底下的 DOM 早就是新主题，所以没有第二次重绘。
    遮罩里的 feTurbulence/feDisplacementMap 只在光栅化时算一次，随后只平移。 */
+::view-transition-group(root),
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
@@ -259,7 +260,7 @@ main:focus { outline: none; }
   -webkit-mask-repeat: no-repeat;
   mask-position: 0% 0;
   -webkit-mask-position: 0% 0;
-  animation: theme-reveal 1020ms cubic-bezier(.32, .16, .46, 1) both;
+  animation: theme-reveal 1020ms cubic-bezier(.45, 0, .25, 1) both;
 }
 
 /* 遮罩图 2 倍视口宽：0% 时前沿正好在右边缘，100% 时推到左边缘，
