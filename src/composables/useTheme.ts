@@ -19,10 +19,6 @@ export function currentTheme(): Theme {
   return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
 }
 
-function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -51,15 +47,14 @@ async function runSweep(next: Theme): Promise<void> {
 /**
  * 同步返回目标主题，动画在后台跑。
  * 返回 null 表示正在切换中，调用方据此忽略重复点击。
+ *
+ * 这里刻意不读 prefers-reduced-motion：雾横扫是站点的主题转场本身，
+ * 系统开了「减弱动态效果」时也照常播放（产品决定，2026-11-22）。
+ * 需要降级的话改这一个函数即可，CSS 侧 main.css 末尾有对应的豁免规则。
  */
 export function beginThemeSweep(): Theme | null {
   if (isSweeping.value) return null
   const next: Theme = currentTheme() === 'dark' ? 'light' : 'dark'
-
-  if (prefersReducedMotion()) {
-    applyTheme(next)
-    return next
-  }
 
   isSweeping.value = true
   fogState.value = { to: next, key: ++sweepSeq }

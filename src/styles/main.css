@@ -843,6 +843,9 @@ main:focus { outline: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
+  /* 例外：主题切换的雾横扫。这是站点唯一的转场语汇，系统关掉动效时也保留，
+     否则点了开关只有一瞬间的换色，看起来像坏了。选择器权重高于 *，可以覆盖上一行。 */
+  .fog-body { animation: fog-sweep 1020ms both !important; }
 }
 @media print {
   @page { margin: 15mm; }
