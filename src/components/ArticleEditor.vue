@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import type { ArticleRecord } from '../../shared/articles'
 import { canonicalCategory } from '../../shared/articles'
+import { imageFileAccept } from '../../shared/image-types'
 import { renderMarkdown } from '../../shared/markdown'
 
 const props = defineProps<{ article: ArticleRecord; busy: boolean; categories: string[] }>()
@@ -58,7 +59,7 @@ watch(() => props.article.tags, tags => {
         <button type="button" :aria-pressed="view === 'split'" @click="view = 'split'">对照</button>
         <button type="button" :aria-pressed="view === 'preview'" @click="view = 'preview'">预览</button>
       </div>
-      <label class="image-upload"><span>添加图片</span><input type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.avif" :disabled="busy" aria-label="添加图片" @change="image" /></label>
+      <label class="image-upload"><span>添加图片</span><input type="file" :accept="imageFileAccept" :disabled="busy" aria-label="添加图片" @change="image" /></label>
     </div>
     <div :class="['editor-panes', 'view-' + view]">
       <label v-show="view !== 'preview'" class="markdown-input"><span class="sr-only">Markdown 正文</span><textarea :value="article.markdown" spellcheck="false" placeholder="在这里编辑 Markdown，或从左侧导入文章。" @input="update('markdown', $event)"></textarea></label>

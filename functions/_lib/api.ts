@@ -1,5 +1,6 @@
 import { sortArticlesByPublication, type ArticleRecord, type Catalog } from '../../shared/articles'
 import { importArticle } from '../../shared/import'
+import { imageType } from '../../shared/image-types'
 import type { ApiEnv } from './access'
 import { requireAdmin } from './access'
 import { handleAuth } from './github-auth'
@@ -50,12 +51,14 @@ async function publicCatalog(store: ObjectStore): Promise<Catalog> {
 async function readMedia(store: ObjectStore, articleId: string, filename: string): Promise<Response> {
   const media = await getMedia(store, articleId, filename)
   if (!media) return error('图片不存在。', 404)
-    return new Response(media.bytes.slice().buffer, {
+  const svg = media.contentType === 'image/svg+xml'
+  return new Response(media.bytes.slice().buffer, {
     headers: {
       'content-type': media.contentType,
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
-      'content-security-policy': "default-src 'none'; sandbox",
+      // SVG 可使用图内样式，独立打开时仍在隔离环境中，禁止脚本与外部资源。
+      'content-security-policy': svg ? "default-src 'none'; style-src 'unsafe-inline'; sandbox" : "default-src 'none'; sandbox",
     },
   })
 }
@@ -110,11 +113,11 @@ async function handleAdmin(request: Request, env: ApiEnv, store: ObjectStore, pa
   if (parts.length === 4 && parts[2] === 'media' && request.method === 'POST') {
     const file = (await request.formData()).get('file')
     if (!(file instanceof File) || file.size > 8 * 1024 * 1024) return error('请选择不超过 8 MB 的图片。')
-    const extension = file.name.toLowerCase().split('.').pop() || ''
-    const types: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif' }
-    if (!types[extension]) return error('支持 PNG、JPG、WebP、GIF、AVIF 图片。')
+    const type = imageType(file.name)
+    if (!type) return error('支持 PNG、JPG、WebP、GIF、AVIF、SVG 图片。')
+    const extension = file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase()
     const filename = `${crypto.randomUUID()}.${extension}`
-    const url = await addImage(store, parts[3]!, filename, new Uint8Array(await file.arrayBuffer()), types[extension]!)
+    const url = await addImage(store, parts[3]!, filename, new Uint8Array(await file.arrayBuffer()), type)
     return json({ url }, 201)
   }
   return error('未找到管理接口。', 404)

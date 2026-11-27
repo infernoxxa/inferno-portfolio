@@ -33,7 +33,7 @@ npm run dev -- --port 4318 --strictPort
 
 正文引用 `![说明](./illustration.png)`。中文文件名和空格可用 `![说明](<./示意 图片.png>)`。找不到图片时会提示错误，不会把缺图文章当作导入成功。
 
-上传文件最大 25 MB，ZIP 解压后最大 30 MB，正文最大 2 MB。单独添加图片最大 8 MB，支持 PNG、JPG、WebP、GIF、AVIF。第一版不导入 SVG，不执行正文 HTML。支持 Markdown 表格、代码高亮、引用和自动目录；数学公式和 Mermaid 渲染不在本版范围。
+上传文件最大 25 MB，ZIP 解压后最大 30 MB，正文最大 2 MB。单独添加图片最大 8 MB，ZIP 导入和单图上传都支持 PNG、JPG、WebP、GIF、AVIF、SVG。SVG 以独立图片原样保存，正文 HTML 不执行。支持 Markdown 表格、代码高亮、引用和自动目录；数学公式和 Mermaid 渲染不在本版范围。
 
 可选的开头元数据：
 

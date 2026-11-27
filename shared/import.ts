@@ -1,11 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate'
 import { rewriteImages, parseMarkdownFile, imageSources } from './markdown'
 import { canonicalCategory, slugify, type Article, type ArticleSummary } from './articles'
-
-const imageTypes: Record<string, string> = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
-  gif: 'image/gif', avif: 'image/avif',
-}
+import { imageType } from './image-types'
 
 export interface ImportedArticle {
   article: Article
@@ -57,8 +53,7 @@ export async function importArticle(file: File, existing: ArticleSummary[], defa
       const bytes = entries[name]!
       uncompressed += bytes.byteLength
       if (uncompressed > 30 * 1024 * 1024) throw new Error('压缩包解压后不能超过 30 MB。')
-      const extension = name.toLowerCase().split('.').pop() || ''
-      if (!(extension in imageTypes)) continue
+      if (!imageType(name)) continue
       const relative = name.startsWith(markdownDir) ? name.slice(markdownDir.length) : name
       if (media.has(relative)) throw new Error(`图片文件名重复：${relative}`)
       media.set(relative, bytes)
@@ -75,9 +70,8 @@ export async function importArticle(file: File, existing: ArticleSummary[], defa
   const files: ImportedArticle['files'] = []
   const replacements = new Map<string, string>()
   for (const [relative, bytes] of media) {
-    const extension = relative.toLowerCase().split('.').pop()!
     const filename = `${await digest(bytes)}-${safeName(relative)}`
-    files.push({ filename, bytes, type: imageTypes[extension]! })
+    files.push({ filename, bytes, type: imageType(relative)! })
     replacements.set(relative, `/api/media/${id}/${filename}`)
     replacements.set('./' + relative, `/api/media/${id}/${filename}`)
     replacements.set(encodeURI(relative), `/api/media/${id}/${filename}`)
