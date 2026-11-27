@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, createMemoryHistory } from 'vue-router'
+import { articleHeadingPosition } from './scroll'
 
 export function makeRouter(server = false) {
   const router = createRouter({
@@ -18,6 +19,11 @@ export function makeRouter(server = false) {
     ],
     scrollBehavior(to, _from, savedPosition) {
       if (savedPosition) return savedPosition
+      if (to.hash && to.params.slug) {
+        const heading = document.getElementById(to.hash.slice(1))
+        if (heading) return articleHeadingPosition(heading)
+        return false
+      }
       if (to.hash) return { el: to.hash, top: 100, behavior: 'instant' }
       return { top: 0 }
     },

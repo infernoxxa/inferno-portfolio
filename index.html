@@ -4,18 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
-    <script>
-      /* 在样式表加载前定好主题，避免刷新时闪一下浅色 */
-      (function () {
-        var theme = 'light';
-        try { if (localStorage.getItem('inferno-theme') === 'dark') theme = 'dark'; } catch (e) {}
-        document.documentElement.dataset.theme = theme;
-        if (theme === 'dark') {
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', '#11424e');
-        }
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
+    <link rel="preload" href="/brand/theme-sweep.webp" as="image" type="image/webp" fetchpriority="low" />
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-d2-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/brand/favicon-d2-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/apple-touch-d2.png" />

@@ -42,9 +42,15 @@ interface Assets { fetch(request: Request | string): Promise<Response> }
 export async function renderPublicPage(request: Request, store: ObjectStore, assets: Assets): Promise<Response> {
   const url = new URL(request.url)
   const path = url.pathname.replace(/\/$/, '') || '/'
+  const catalog = await readCatalog(store).catch(error => {
+    // 只有首页能在没有文章数据时继续展示其余内容。
+    if (path !== '/') throw error
+    return null
+  })
   const articles = sortArticlesByPublication(
-    (await readCatalog(store)).articles.filter(article => article.status === 'published'),
+    (catalog?.articles || []).filter(article => article.status === 'published'),
   )
+  const articleListError = catalog ? '' : '暂时无法读取最近文章，请稍后再试。'
   if (path === '/sitemap.xml') {
     const paths = [...publicPages.filter(page => page.index && !page.path.startsWith('/blog/')).map(page => page.path), ...articles.map(article => href(article.slug))]
     return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
@@ -82,11 +88,12 @@ export async function renderPublicPage(request: Request, store: ObjectStore, ass
       '</nav>' + previews(filtered) + '</section><aside class="reading-aside"><h2>从实践中整理</h2><p>把遇到的问题、做过的尝试与值得留下的想法，慢慢写在这里。</p><a class="inline-link" href="/projects">浏览项目</a></aside></div></div>'
   } else {
     // 首页只替换文章区域，介绍、薪跳和项目展示继续复用原有页面。
-    html = html.replace(/(<section class="home-writing"[^>]*>[\s\S]*?)<div class="post-list">[\s\S]*?<\/section>/, (_match, start) => start + previews(articles.slice(0, 2)) + '</section>')
+    const latest = articleListError ? '<p class="inline-error" role="status">' + esc(articleListError) + '</p>' : previews(articles.slice(0, 2))
+    html = html.replace(/(<section class="home-writing"[^>]*>[\s\S]*?)<div class="post-list">[\s\S]*?<\/section>/, (_match, start) => start + latest + '</section>')
   }
   if (content) html = html.replace(/(<main\b[^>]*>)[\s\S]*?(<\/main>)/, (_match, start, end) => start + content + end)
   // 客户端使用同一份初始数据，避免被删除、取消发布的种子文章重新出现。
-  const bootstrap = JSON.stringify({ articles, article }).replace(/</g, '\\u003c')
+  const bootstrap = JSON.stringify({ articles, article, articleListError }).replace(/</g, '\\u003c')
   html = html.replace(/data-page="[^"]*"/, 'data-page="dynamic"')
     .replace('</body>', () => '<script type="application/json" id="article-bootstrap">' + bootstrap + '</script></body>')
   if (path !== '/') {

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { articleHeadingPosition, siteHeaderBottom } from '../scroll'
 import { renderMarkdown } from '../../shared/markdown'
 import type { ArticleRecord } from '../../shared/articles'
 import { dateLabel } from '../../shared/articles'
@@ -7,7 +9,9 @@ import { getProject } from '../content/projects'
 import { seedArticle, useArticleLibrary } from '../content/library'
 
 const props = defineProps<{ slug: string }>()
-const { articles, state, loadArticle } = useArticleLibrary()
+const route = useRoute()
+const { articles, loadArticle } = useArticleLibrary()
+const articleError = ref('')
 const article = ref<ArticleRecord | null>(seedArticle(props.slug))
 const attempted = ref(false)
 const articleBody = ref<HTMLElement | null>(null)
@@ -17,7 +21,7 @@ let scrollFrame = 0
 const rendered = computed(() => article.value ? renderMarkdown(article.value.markdown) : { html: '', headings: [] })
 const project = computed(() => article.value?.projectId ? getProject(article.value.projectId) || null : null)
 const next = computed(() => articles.value.find(item => item.slug !== props.slug) || null)
-const notFound = computed(() => attempted.value && !article.value && !state.error)
+const notFound = computed(() => attempted.value && !article.value && !articleError.value)
 
 function syncActiveHeading() {
   scrollFrame = 0
@@ -28,7 +32,7 @@ function syncActiveHeading() {
     return
   }
   // 激活线取吸顶导航的实际底边，标题被遮挡后才切换章节。
-  const activationLine = document.querySelector<HTMLElement>('.site-header')?.getBoundingClientRect().bottom || 0
+  const activationLine = siteHeaderBottom()
   const elements = new Map(
     [...articleBody.value.querySelectorAll<HTMLElement>('[id]')].map(element => [element.id, element]),
   )
@@ -51,9 +55,7 @@ function jumpToHeading(event: MouseEvent, headingId: string) {
   const heading = articleBody.value?.querySelector<HTMLElement>(`[id="${CSS.escape(headingId)}"]`)
   if (!heading) return
   event.preventDefault()
-  const headerBottom = document.querySelector<HTMLElement>('.site-header')?.getBoundingClientRect().bottom || 0
-  const top = Math.max(0, window.scrollY + heading.getBoundingClientRect().top - headerBottom)
-  window.scrollTo({ top, behavior: 'auto' })
+  window.scrollTo(articleHeadingPosition(heading))
   history.replaceState(history.state, '', '#' + encodeURIComponent(headingId))
   activeHeadingId.value = headingId
   scheduleActiveHeading()
@@ -86,13 +88,30 @@ function updateArticleMeta(value: ArticleRecord | null) {
 async function load() {
   const requestedSlug = props.slug
   attempted.value = false
-  article.value = seedArticle(requestedSlug)
-  const loaded = await loadArticle(requestedSlug)
-  if (requestedSlug !== props.slug) return
-  article.value = loaded
-  attempted.value = true
-  updateArticleMeta(loaded)
-  if (!loaded && typeof document !== 'undefined') document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, follow')
+  articleError.value = ''
+  const existing = seedArticle(requestedSlug)
+  article.value = existing
+  try {
+    const loaded = await loadArticle(requestedSlug)
+    if (route.params.slug !== requestedSlug) return
+    article.value = loaded
+    attempted.value = true
+    updateArticleMeta(loaded)
+    if (!loaded) document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, follow')
+    // 站内打开未加载过的文章时，等标题出现再跳到链接里的章节。
+    if (loaded && !existing) {
+      await nextTick()
+      if (route.params.slug === requestedSlug && route.hash) {
+        const heading = document.getElementById(route.hash.slice(1))
+        if (heading && articleBody.value?.contains(heading)) window.scrollTo(articleHeadingPosition(heading))
+      }
+    }
+  } catch (error) {
+    // 临时故障时保留首屏或之前已读取的正文。
+    if (route.params.slug !== requestedSlug) return
+    articleError.value = error instanceof Error ? error.message : '文章暂时无法读取。'
+    updateArticleMeta(existing)
+  }
 }
 
 onMounted(() => {
@@ -134,10 +153,10 @@ watch(() => rendered.value.headings.map(heading => heading.id).join('|'), resetA
       </aside>
     </div>
   </article>
-  <section v-else-if="state.error" class="container article-state">
+  <section v-else-if="articleError" class="container article-state">
     <p class="category-label">文章暂时不可用</p>
     <h1>没有读取到这篇文章</h1>
-    <p role="alert">{{ state.error }}</p>
+    <p role="alert">{{ articleError }}</p>
     <RouterLink to="/blog" class="button secondary">返回文章列表</RouterLink>
   </section>
   <section v-else-if="notFound" class="container article-state">

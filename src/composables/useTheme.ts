@@ -1,13 +1,10 @@
 export type Theme = 'light' | 'dark'
 
-/** 与 index.html 里的内联脚本共用同一个键，首屏才能在绘制前定好主题 */
+/** 与 theme-init.js 共用同一个键，首屏才能在绘制前定好主题 */
 export const THEME_STORAGE_KEY = 'inferno-theme'
 
-/** 雾扫过整屏的时长，必须与 main.css 里 theme-reveal 的 duration 一致 */
-const SWEEP_MS = 1020
-
-/** 上一次雾扫结束的时间点；用它挡掉动画中途的重复点击 */
-let lockedUntil = 0
+/** 上一次雾扫完成前忽略重复点击，避免打断正在播放的转场 */
+let sweeping = false
 
 export function currentTheme(): Theme {
   if (typeof document === 'undefined') return 'light'
@@ -45,10 +42,7 @@ type TransitionDocument = Document & {
  */
 export function beginThemeSweep(): Theme | null {
   if (typeof document === 'undefined') return null
-  // 用时间戳而不是 transition.finished 判断"还在动画中"：中途再次调用
-  // startViewTransition 会直接掐断前一段，只有时间窗能真正挡住连点。
-  const now = performance.now()
-  if (now < lockedUntil) return null
+  if (sweeping) return null
 
   const next: Theme = currentTheme() === 'dark' ? 'light' : 'dark'
   const doc = document as TransitionDocument
@@ -58,7 +52,9 @@ export function beginThemeSweep(): Theme | null {
     return next
   }
 
-  lockedUntil = now + SWEEP_MS
-  doc.startViewTransition(() => applyTheme(next))
+  const transition = doc.startViewTransition(() => applyTheme(next))
+  sweeping = true
+  const unlock = () => { sweeping = false }
+  void transition.finished.then(unlock, unlock)
   return next
 }
